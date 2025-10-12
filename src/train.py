@@ -6,8 +6,10 @@ import tensorflow as tf
 from tensorflow.keras.callbacks import EarlyStopping, ModelCheckpoint, ReduceLROnPlateau
 from sklearn.metrics import f1_score
 from src.data import load_quickdraw, make_tf_dataset, set_seed
-from src.models import mlp_model, small_cnn, count_params
 from src.viz import plot_history, plot_confusion, make_gradcam_heatmap, overlay_heatmap
+from src.models import mlp_model, small_cnn, count_params
+
+ds_train, ds_test = load_quickdraw(max_samples=10000)
 
 def evaluate_and_save(model, X_test, y_test, class_names, out_prefix='figures/result'):
     preds_proba = model.predict(X_test, batch_size=128)

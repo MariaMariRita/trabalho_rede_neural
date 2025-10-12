@@ -1,62 +1,77 @@
-# src/data.py
+# src/models.py
 import tensorflow as tf
-import tensorflow_datasets as tfds
-import numpy as np
-from sklearn.model_selection import train_test_split
+from tensorflow.keras import layers, models
 
-AUTOTUNE = tf.data.AUTOTUNE
+# =====================================================
+# 1. MLP - Modelo totalmente conectado (baseline)
+# =====================================================
+def mlp_model(input_shape=(28,28,1), num_classes=10):
+    model = models.Sequential([
+        layers.Flatten(input_shape=input_shape),
+        layers.Dense(512, activation='relu'),
+        layers.Dropout(0.5),
+        layers.Dense(256, activation='relu'),
+        layers.Dropout(0.5),
+        layers.Dense(num_classes, activation='softmax')
+    ])
+    return model
 
-def set_seed(seed=42):
-    import random, os
-    random.seed(seed)
-    np.random.seed(seed)
-    tf.random.set_seed(seed)
+# =====================================================
+# 2. CNN pequena - kernel configurável (1x1 ou 3x3)
+# =====================================================
+def small_cnn(conv_kernel=3, input_shape=(28,28,1), num_classes=10):
+    model = models.Sequential([
+        layers.Conv2D(32, (conv_kernel, conv_kernel), activation='relu', padding='same', input_shape=input_shape),
+        layers.MaxPooling2D((2,2)),
+        layers.Conv2D(64, (conv_kernel, conv_kernel), activation='relu', padding='same'),
+        layers.MaxPooling2D((2,2)),
+        layers.Conv2D(128, (conv_kernel, conv_kernel), activation='relu', padding='same'),
+        layers.GlobalAveragePooling2D(),
+        layers.Dense(128, activation='relu'),
+        layers.Dropout(0.5),
+        layers.Dense(num_classes, activation='softmax')
+    ])
+    return model
 
-def load_quickdraw(subset_classes=10, max_samples=10000, seed=42, img_size=(28,28)):
-    """
-    Carrega 'quickdraw_bitmap' via tfds, pega as primeiras subset_classes classes,
-    estratifica e retorna (X_train,y_train),(X_val,y_val),(X_test,y_test), class_names.
-    max_samples é total máximo (ex.: 10000).
-    """
-    set_seed(seed)
-    ds_full, info = tfds.load('quickdraw_bitmap', split='train', with_info=True, as_supervised=False)
-    labels = info.features['label'].names
-    chosen = labels[:subset_classes]
-    per_class = max_samples // subset_classes
-
-    arrays = []
-    for i, cls in enumerate(chosen):
-        ds_cls = ds_full.filter(lambda ex: ex['label'] == i).take(per_class)
-        for ex in tfds.as_numpy(ds_cls):
-            img = ex['image']  # bitmap 28x28 uint8
-            arrays.append((img, i))
-
-    imgs = np.array([a[0] for a in arrays])
-    labels_idx = np.array([a[1] for a in arrays])
-
-    imgs = imgs.astype('float32') / 255.0
-    # garantir canal
-    if imgs.ndim == 3:
-        imgs = imgs[..., np.newaxis]
-
-    if img_size != (28,28):
-        imgs = tf.image.resize(imgs, img_size).numpy()
-
-    X_train, X_temp, y_train, y_temp = train_test_split(
-        imgs, labels_idx, test_size=0.3, stratify=labels_idx, random_state=seed
+# =====================================================
+# 3. Compilação padrão
+# =====================================================
+def compile_model(model, learning_rate=1e-3):
+    model.compile(
+        optimizer=tf.keras.optimizers.Adam(learning_rate=learning_rate),
+        loss='sparse_categorical_crossentropy',
+        metrics=['accuracy']
     )
-    X_val, X_test, y_val, y_test = train_test_split(
-        X_temp, y_temp, test_size=0.5, stratify=y_temp, random_state=seed
-    )
+    return model
 
-    class_names = chosen
-    return (X_train, y_train), (X_val, y_val), (X_test, y_test), class_names
+# =====================================================
+# 4. Contagem de parâmetros
+# =====================================================
+def count_params(model):
+    """
+    Retorna o número total de parâmetros do modelo.
+    """
+    return model.count_params()
 
-def make_tf_dataset(x, y, batch_size=64, shuffle=True, augment_fn=None):
-    ds = tf.data.Dataset.from_tensor_slices((x, y))
-    if shuffle:
-        ds = ds.shuffle(buffer_size=len(x))
-    if augment_fn:
-        ds = ds.map(lambda xi, yi: (augment_fn(xi), yi), num_parallel_calls=AUTOTUNE)
-    ds = ds.batch(batch_size).prefetch(AUTOTUNE)
-    return ds
+# =====================================================
+# 5. Função auxiliar para salvar histórico de treino
+# =====================================================
+import matplotlib.pyplot as plt
+
+def plot_history(history, output_path="figures/history.png"):
+    plt.figure(figsize=(8,4))
+    plt.subplot(1,2,1)
+    plt.plot(history.history["accuracy"], label="Treino")
+    plt.plot(history.history["val_accuracy"], label="Val")
+    plt.title("Acurácia")
+    plt.legend()
+    
+    plt.subplot(1,2,2)
+    plt.plot(history.history["loss"], label="Treino")
+    plt.plot(history.history["val_loss"], label="Val")
+    plt.title("Perda")
+    plt.legend()
+
+    plt.tight_layout()
+    plt.savefig(output_path)
+    plt.close()

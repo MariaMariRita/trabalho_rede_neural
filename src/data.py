@@ -35,7 +35,6 @@ def load_quickdraw(subset_classes=10, max_samples=10000, seed=42, img_size=(28,2
     labels_idx = np.array([a[1] for a in arrays])
 
     imgs = imgs.astype('float32') / 255.0
-    # garantir canal
     if imgs.ndim == 3:
         imgs = imgs[..., np.newaxis]
 
@@ -49,6 +48,7 @@ def load_quickdraw(subset_classes=10, max_samples=10000, seed=42, img_size=(28,2
         X_temp, y_temp, test_size=0.5, stratify=y_temp, random_state=seed
     )
 
+    print(f"✅ Dataset carregado com {len(X_train)+len(X_val)+len(X_test)} amostras totais ({max_samples} solicitadas).")
     class_names = chosen
     return (X_train, y_train), (X_val, y_val), (X_test, y_test), class_names
 
